@@ -33,23 +33,26 @@
                 76
                 """.ToLines();
             Part1(input).Should().Be(186276);
-            Part2(input).Should().Be(0);
+            Part2(input).Should().Be(193050);
         }
 
         void Compute()
         {
             var input = File.ReadAllLines($"{day.ToLowerInvariant()}.txt");
             Part1(input).Should().Be(66505852);
-            Part2(input).Should().Be(0);
+            Part2(input).Should().Be(192262290);
         }
 
-        int Part1(string[] lines) => lines
+        int Part1(string[] lines) => Aggregate(lines, ascending: false);
+
+        int Part2(string[] lines) => Aggregate(lines, ascending: true);
+
+        int Aggregate(string[] lines, bool ascending) =>
+            lines
                 .ToInts()
                 .GroupBy(x => x)
-                .OrderByDescending(g => g.Count())
+                .OrderBy(g => ascending ? g.Count() : -g.Count())
                 .Take(3)
                 .Aggregate(1, (mul, g) => mul * g.Key);
-
-        int Part2(string[] lines) => 0;
     }
 }
