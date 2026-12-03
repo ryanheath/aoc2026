@@ -99,14 +99,94 @@
                 #####
                 """.ToLines();
             Part1(input).Should().Be(30);
-            Part2(input).Should().Be(0);
+
+            input = 
+                """
+                #...#
+                .....
+                .....
+                .....
+                #...#
+                """.ToLines();
+            Part2(input).Should().Be(1);
+            input = 
+                """
+                .#...
+                ....#
+                .....
+                #....
+                ...#.
+                """.ToLines();
+            Part2(input).Should().Be(1);
+            input = 
+                """
+                ..#..
+                .....
+                #...#
+                .....
+                ..#..
+                """.ToLines();
+            Part2(input).Should().Be(1);
+            input = 
+                """
+                ....#..
+                .......
+                #......
+                .......
+                ......#
+                .......
+                ..#....
+                """.ToLines();
+            Part2(input).Should().Be(1);
+            input = 
+                """
+                #..#..#
+                .......
+                .......
+                #..#..#
+                .......
+                .......
+                #..#..#
+                """.ToLines();
+            Part2(input).Should().Be(6);
+            input = 
+                """
+                ..#....
+                ....#..
+                .#....#
+                ...#...
+                #....#.
+                ..#....
+                ....#..
+                """.ToLines();
+            Part2(input).Should().Be(6);
+            input = 
+                """
+                #.###
+                .##.#
+                ##.##
+                .#.#.
+                .##.#
+                """.ToLines();
+            Part2(input).Should().Be(5);
+            input = 
+                """
+                #######
+                #######
+                #######
+                #######
+                #######
+                #######
+                #######
+                """.ToLines();
+            Part2(input).Should().Be(196);
         }
 
         void Compute()
         {
             var input = File.ReadAllLines($"{day.ToLowerInvariant()}.txt");
             Part1(input).Should().Be(294);
-            Part2(input).Should().Be(0);
+            Part2(input).Should().Be(1317);
         }
 
         int Part1(string[] grid)
@@ -115,7 +195,6 @@
 
             var w = grid[0].Length;
             var h = grid.Length;
-            var maxD = Math.Min(w, h);
 
             for (var y = 0; y < h - 1; y++)
             {
@@ -124,7 +203,7 @@
                 {
                     if (grid[y][x] != '#') continue;
                     var xmaxD = w - x;
-                    var dmaxD = Math.Min(Math.Min(ymaxD, xmaxD), maxD);
+                    var dmaxD = Math.Min(ymaxD, xmaxD);
                     for (var d = 1; d < dmaxD; d++)
                     {
                         if (grid[y    ][x + d] == '#' &&
@@ -139,6 +218,40 @@
 
             return squares;
         }
-        int Part2(string[] lines) => 0;
+        int Part2(string[] grid)
+        {
+            var squares = 0;
+
+            var w = grid[0].Length;
+            var h = grid.Length;
+
+            for (var y = 0; y < h - 1; y++)
+            {
+                var ymaxD = h - y - 1;
+                for (var x = 0; x < w - 1; x++)
+                {
+                    if (grid[y][x] != '#') continue;
+                    var xmaxD = w - x - 1;
+                    // Maximum vertical distance for the current starting point
+                    var dymaxD = Math.Min(x, ymaxD - 1);
+                    for (var dy = 0; dy <= dymaxD; dy++)
+                    {
+                        // Maximum horizontal distance for the current starting point
+                        var dxmaxD = Math.Min(xmaxD, ymaxD - dy);
+                        for (var dx = 1; dx <= dxmaxD; dx++)
+                        {
+                            if (grid[y + dy][x + dx] == '#' &&
+                                grid[y + dy + dx][x + dx - dy] == '#' &&
+                                grid[y + dx][x - dy] == '#')
+                            {
+                                squares++;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return squares;
+        }
     }
 }
