@@ -38,17 +38,36 @@
                 ???
                 """.ToLines();
             Part1(input).Should().Be(1);
-            Part2(input).Should().Be(0);
+
+            input = 
+                """
+                rro??
+                ?g
+                ?g???
+                ??r?????
+                ??g?
+                ??
+                yy?v?o
+                ???v
+                b?g??
+                ?y??v?or
+                ????r?o
+                ??
+                ?????
+                ?r??v?r
+                """.ToLines();
+            Part2(input).Should().Be(16);
         }
 
         void Compute()
         {
             var input = File.ReadAllLines($"{day.ToLowerInvariant()}.txt");
             Part1(input).Should().Be(7918);
-            Part2(input).Should().Be(0);
+            Part2(input).Should().Be(1738);
         }
 
         int Part1(string[] barcodes) => barcodes.Sum(GetInstructions);
+        int Part2(string[] lines) => GetInstructions(string.Join("", lines));
 
         static int GetInstructions(string barcode)
         {
@@ -86,7 +105,5 @@
 
             throw new UnreachableException();
         }
-        
-        int Part2(string[] lines) => 0;
     }
 }
