@@ -71,36 +71,30 @@
 
         static int GetInstructions(string barcode)
         {
-            var buffer = new char[barcode.Length];
-
-            for (var length = 1; length <= barcode.Length; length++)
+            NextLength: for (var length = 1; length <= barcode.Length; length++)
             {
-                var repeated = true;
-                barcode.CopyTo(0, buffer, 0, barcode.Length);
-
-                outer: for (var j = length; j < barcode.Length; j += length)
+                for (var j = 0; j < length; j++)
                 {
-                    for (var i = 0; i < length && i + j < barcode.Length; i++)
+                    var expected = barcode[j];
+                    for (var i = j + length; i < barcode.Length; i += length)
                     {
-                        if (buffer[i] == barcode[i + j] || barcode[i + j] == '?')
+                        var current = barcode[i];
+                        if (current == '?') continue;
+                        if (expected == '?')
                         {
-                            continue;
-                        }
-                        if (buffer[i] == '?')
-                        {
-                            buffer[i] = barcode[i + j];
+                            expected = current;
                             continue;
                         }
 
-                        repeated = false;
-                        break outer;
+                        if (expected != current)
+                        {
+                            // not a match, try next length
+                            continue NextLength;
+                        }
                     }
                 }
 
-                if (repeated)
-                {
-                    return length;
-                }
+                return length;
             }
 
             throw new UnreachableException();
