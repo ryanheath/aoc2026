@@ -49,25 +49,18 @@
             var buttons = ParseButtons(line);
             var results = new HashSet<int>();
 
-            foreach (var button in buttons)
-            {
-                results.Add(button.Push(0));
-            }
+            var queue = new Queue<int>();
+            queue.Enqueue(0);
 
-            while (true)
+            while (queue.Count > 0)
             {
-                var countBefore = results.Count;
-
-                foreach (var input in results.ToArray())
+                var input = queue.Dequeue();
+                foreach (var button in buttons)
                 {
-                    foreach (var button in buttons)
-                    {
-                        var result = button.Push(input);
-                        if (result < 10000) results.Add(result);
-                    }
+                    var result = button.Push(input);
+                    if (result < 10000 && results.Add(result))
+                        queue.Enqueue(result);
                 }
-
-                if (results.Count == countBefore) break;
             }
 
             return results.Sum();
