@@ -47,7 +47,7 @@
         int Part2(string line)
         {
             var buttons = ParseButtons(line);
-            var results = new HashSet<int>();
+            var results = new BitArray(10000);
 
             var queue = new Queue<int>();
             queue.Enqueue(0);
@@ -58,12 +58,18 @@
                 foreach (var button in buttons)
                 {
                     var result = button.Push(input);
-                    if (result < 10000 && results.Add(result))
+                    if (result < 10000 && !results[result])
+                    {
+                        results[result] = true;
                         queue.Enqueue(result);
+                    }
                 }
             }
 
-            return results.Sum();
+            var sum = 0;
+            for (var i = 0; i < results.Length; i++)
+                if (results[i]) sum += i;
+            return sum;
         }
     }
 
