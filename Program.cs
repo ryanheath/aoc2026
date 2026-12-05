@@ -3,11 +3,20 @@
     Console.WriteLine("Start");
     var totalMs = 0d;
     var totalMem = 0L;
+    var aocType = typeof(Aoc2026);
 
     // warmup
-    Aoc2026.DayTemplate();
+    var dayTemplateMethod = aocType.GetMethods(BindingFlags.Static | BindingFlags.Public)
+        .First(m => m.Name == "DayTemplate");
+    dayTemplateMethod.Invoke(null, null);
+
+    // time overhead
+    var startOverhead = Stopwatch.GetTimestamp();
+    dayTemplateMethod.Invoke(null, null);
+    var endOverhead = Stopwatch.GetTimestamp();
+    var overheadMs = (endOverhead - startOverhead) * 1000.0 / Stopwatch.Frequency;
     
-    typeof(Aoc2026).GetMethods(BindingFlags.Static | BindingFlags.Public)
+    aocType.GetMethods(BindingFlags.Static | BindingFlags.Public)
         .Where(m => m.Name.StartsWith("Day"))
         .Where(m => m.Name != "DayTemplate")
         .OrderByDescending(m => m.Name.Length)
@@ -23,6 +32,7 @@
 
             var elapsedTicks = Stopwatch.GetTimestamp() - start;
             var elapsedMs = elapsedTicks * 1000.0 / Stopwatch.Frequency;
+            elapsedMs -= overheadMs;
             var memAfter = GC.GetTotalAllocatedBytes();
 
             var mem = memAfter - memBefore;
