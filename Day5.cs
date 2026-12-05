@@ -94,7 +94,44 @@
     class AppendButton(int value) : IButton { public int Push(int input) => input * 10 + value; }
     class MultiplyButton(int value) : IButton { public int Push(int input) => input * value; }
     class DivideButton(int value) : IButton { public int Push(int input) => input / value; }
-    class ReplaceButton(char from, char to) : IButton { public int Push(int input) => $"{input}".Replace(from, to).ToInt(); }
-    class OctalButton : IButton { public int Push(int input) => Convert.ToString(input, 8).ToInt(); }
+    class ReplaceButton(char from, char to) : IButton
+    {
+        public int Push(int input)
+        {
+            if (input == 0) return (from == '0' ? to : '0') - '0';
+
+            var digits = 1;
+            for (var value = input / 10; value > 0; value /= 10) digits++;
+
+            var factor = 1;
+            for (var i = 1; i < digits; i++) factor *= 10;
+
+            var result = 0;
+            for (var value = input; factor > 0; factor /= 10)
+            {
+                var digit = value / factor;
+                result = result * 10 + ((digit + '0') == from ? to - '0' : digit);
+                value %= factor;
+            }
+            return result;
+        }
+    }
+    class OctalButton : IButton
+    {
+        public int Push(int input)
+        {
+            var result = 0;
+            var place = 1;
+
+            while (input > 0)
+            {
+                result += (input & 7) * place;
+                place *= 10;
+                input >>= 3;
+            }
+
+            return result;
+        }
+    }
     class BackspaceButton : IButton { public int Push(int input) => input / 10; }
 }
