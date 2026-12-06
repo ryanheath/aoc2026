@@ -38,65 +38,21 @@
         {
             var centerId = FindTheCenterId(grid);
 
-            Dictionary<int, (int x, int y)> positions = [];
-            Dictionary<(int x, int y), int> positionIds = [];
-            Queue<int> queue = new();
-
-            // build the tree from the center outwards
-            positions[centerId] = (0, 0); // place the center at the origin
+            var positions = new Dictionary<int, (int x, int y)>();
+            var queue = new Queue<int>();
 
             var centerNode = grid[centerId];
 
-            // left and up nodes would be placed relative to the center
             var l = centerNode.First(); // just first
-            var leftNode = grid[l];
-            var t = 0;
-            var lt = 0;
-            // left and top share a corner
-            foreach (var id in centerNode.Where(id => id != l))
-            {
-                var neighborNode = grid[id];
-                lt = neighborNode.FirstOrDefault(x => x != centerId && leftNode.Contains(x), -1);
-                if (lt != -1)
-                {
-                    t = id;
-                    break;
-                }
-            }
-            var topNode = grid[t];
+            centerNode.Remove(l);
 
-            // right shares a corner with the top node
-            var r = 0;
-            var rt = 0;
-            foreach (var id in centerNode.Where(id => id != l && id != t))
-            {
-                var neighborNode = grid[id];
-                rt = neighborNode.FirstOrDefault(x => x != centerId && topNode.Contains(x), -1);
-                if (rt != -1)
-                {
-                    r = id;
-                    break;
-                }
-            }
-            var rightNode = grid[r];
-
-            // bottom shares a corner with the right
-            var b = 0;
-            var rb = 0;
-            foreach (var id in centerNode.Where(id => id != l && id != t && id != r))
-            {
-                var neighborNode = grid[id];
-                rb = neighborNode.FirstOrDefault(x => x != centerId && rightNode.Contains(x), -1);
-                if (rb != -1)
-                {
-                    b = id;
-                    break;
-                }
-            }
-            var bottomNode = grid[b];
+            GetDirectionalNeighbor(l, out var lt, out var t);
+            GetDirectionalNeighbor(t, out var rt, out var r);
+            GetDirectionalNeighbor(r, out var rb, out var b);
 
             // bottom shares a corner with the left node
-            var lb = bottomNode.First(x => x != centerId && leftNode.Contains(x));
+            var leftNode = grid[l];
+            var lb = grid[b].First(x => x != centerId && leftNode.Contains(x));
 
             var (x, y) = positions[centerId] = (0, 0);
             positions[l]  = (x - 1, y    );
@@ -108,14 +64,8 @@
             positions[b]  = (x    , y - 1);
             positions[lb] = (x - 1, y - 1);
 
-            queue.Enqueue(l);
-            queue.Enqueue(t);
-            queue.Enqueue(r);
-            queue.Enqueue(b);
-            queue.Enqueue(lt);
-            queue.Enqueue(rt);
-            queue.Enqueue(rb);
-            queue.Enqueue(lb);
+            queue.Enqueue(l); queue.Enqueue(t); queue.Enqueue(r); queue.Enqueue(b);
+            queue.Enqueue(lt); queue.Enqueue(rt); queue.Enqueue(rb); queue.Enqueue(lb);
 
             while (queue.TryDequeue(out var id))
             {
@@ -123,24 +73,23 @@
                     && positions.ContainsKey(1)
                     && positions.ContainsKey(2)
                     && positions.ContainsKey(3))
-                {
                     break;
-                }
 
                 var (cx, cy) = positions[id];
                 var neighbors = grid[id];
                 l = t = r = b = -2;
                 var unpositioned = false;
 
+                // determine l t r b
                 foreach (var neighbor in neighbors)
                 {
                     if (positions.TryGetValue(neighbor, out (int x, int y) value))
                     {
                         var (nx, ny) = value;
-                        if (nx == cx - 1 && ny == cy    ) l = neighbor;
-                        if (nx == cx     && ny == cy + 1) t = neighbor;
-                        if (nx == cx + 1 && ny == cy    ) r = neighbor;
-                        if (nx == cx     && ny == cy - 1) b = neighbor;
+                        if (nx == cx - 1 && ny == cy) l = neighbor;
+                        if (nx == cx && ny == cy + 1) t = neighbor;
+                        if (nx == cx + 1 && ny == cy) r = neighbor;
+                        if (nx == cx && ny == cy - 1) b = neighbor;
                     }
                     else
                     {
@@ -148,180 +97,86 @@
                     }
                 }
 
-                if (unpositioned)
+                if (!unpositioned) continue;
+
+                foreach (var neighbor in neighbors)
                 {
-                    foreach (var neighbor in neighbors)
+                    if (!positions.ContainsKey(neighbor))
                     {
-                        if (!positions.ContainsKey(neighbor))
-                        {
-                            if (l == -2)
-                            {
-                                if (t != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    topNode = grid[t];
-                                    lt = neighborNode.FirstOrDefault(x => x != id && topNode.Contains(x), -1);
-                                    if (lt != -1)
-                                    {
-                                        positions[neighbor] = (cx - 1, cy);
-                                        l = neighbor;
-                                        positions[lt] = (cx - 1, cy + 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(lt);
-                                        continue;
-                                    }
-                                }
-                                if (b != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    bottomNode = grid[b];
-                                    lb = neighborNode.FirstOrDefault(x => x != id && bottomNode.Contains(x), -1);
-                                    if (lb != -1)
-                                    {
-                                        positions[neighbor] = (cx - 1, cy);
-                                        l = neighbor;
-                                        positions[lb] = (cx - 1, cy - 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(lb);
-                                        continue;
-                                    }
-                                }
-                            }
-                            if (t == -2)
-                            {
-                                if (l != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    leftNode = grid[l];
-                                    lt = neighborNode.FirstOrDefault(x => x != id && leftNode.Contains(x), -1);
-                                    if (lt != -1)
-                                    {
-                                        positions[neighbor] = (cx, cy + 1);
-                                        t = neighbor;
-                                        positions[lt] = (cx - 1, cy + 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(lt);
-                                        continue;
-                                    }
-                                }
-                                if (r != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    rightNode = grid[r];
-                                    rt = neighborNode.FirstOrDefault(x => x != id && rightNode.Contains(x), -1);
-                                    if (rt != -1)
-                                    {
-                                        positions[neighbor] = (cx, cy + 1);
-                                        t = neighbor;
-                                        positions[rt] = (cx + 1, cy + 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(rt);
-                                        continue;
-                                    }
-                                }
-                            }
-                            if (r == -2)
-                            {
-                                if (t != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    topNode = grid[t];
-                                    rt = neighborNode.FirstOrDefault(x => x != id && topNode.Contains(x), -1);
-                                    if (rt != -1)
-                                    {
-                                        positions[neighbor] = (cx + 1, cy);
-                                        r = neighbor;
-                                        positions[rt] = (cx + 1, cy + 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(rt);
-                                        continue;
-                                    }
-                                }
-                                if (b != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    bottomNode = grid[b];
-                                    rb = neighborNode.FirstOrDefault(x => x != id && bottomNode.Contains(x), -1);
-                                    if (rb != -1)
-                                    {
-                                        positions[neighbor] = (cx + 1, cy);
-                                        r = neighbor;
-                                        positions[rb] = (cx + 1, cy - 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(rb);
-                                        continue;
-                                    }
-                                }
-                            }
-                            if (b == -2)
-                            {
-                                if (l != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    leftNode = grid[l];
-                                    lb = neighborNode.FirstOrDefault(x => x != id && leftNode.Contains(x), -1);
-                                    if (lb != -1)
-                                    {
-                                        positions[neighbor] = (cx, cy - 1);
-                                        b = neighbor;
-                                        positions[lb] = (cx - 1, cy - 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(lb);
-                                        continue;
-                                    }
-                                }
-                                if (r != -2)
-                                {
-                                    var neighborNode = grid[neighbor];
-                                    rightNode = grid[r];
-                                    rb = neighborNode.FirstOrDefault(x => x != id && rightNode.Contains(x), -1);
-                                    if (rb != -1)
-                                    {
-                                        positions[neighbor] = (cx, cy - 1);
-                                        b = neighbor;
-                                        positions[rb] = (cx + 1, cy - 1);
-                                        queue.Enqueue(neighbor);
-                                        queue.Enqueue(rb);
-                                        continue;
-                                    }
-                                }
-                            }
-                            throw new UnreachableException("Unable to place neighbor");
-                        }
+                        if (FindNeighborPositions(neighbor, id, ref l, t, b, cx - 1, cy)) continue;
+                        if (FindNeighborPositions(neighbor, id, ref t, l, r, cx, cy + 1)) continue;
+                        if (FindNeighborPositions(neighbor, id, ref r, t, b, cx + 1, cy)) continue;
+                        if (FindNeighborPositions(neighbor, id, ref b, r, l, cx, cy - 1)) continue;
+                        throw new UnreachableException();
                     }
                 }
             }
 
-            var (r1, r2, r3) = (positions[1], positions[2], positions[3]);
+            return FindPosition(positions[targetId]);
 
-            var pos = positions[targetId];
-            var rpos = FindPosition();
-
-            (int x, int y) FindPosition()
+            void GetDirectionalNeighbor(int l, out int lt, out int t)
             {
-                for (var swap = 0; swap < 2; swap++)
+                var leftNode = grid[l];
+                // left and top share a corner
+                foreach (var id in centerNode)
                 {
-                    for (var signX = -1; signX <= 1; signX += 2)
+                    var neighborNode = grid[id];
+                    lt = neighborNode.FirstOrDefault(x => x != centerId && leftNode.Contains(x), -1);
+                    if (lt != -1)
                     {
-                        for (var signY = -1; signY <= 1; signY += 2)
-                        {
-                            (int x, int y) Transform((int x, int y) point)
-                            {
-                                var dx = point.x - r1.x;
-                                var dy = point.y - r1.y;
-                                if (swap == 0) (dx, dy) = (dy, dx);
-                                return (p1.x + signX * dx, p1.y + signY * dy);
-                            }
-
-                            if (Transform(r2) == p2 && Transform(r3) == p3)
-                                return Transform(pos);
-                        }
+                        t = id;
+                        centerNode.Remove(t);
+                        return;
                     }
                 }
-                throw new UnreachableException("Known positions do not match the grid.");
+                lt = -1;
+                t = -1;
             }
 
-            return rpos;
+            bool FindNeighborPositions(int neighbor, int id, ref int lId, int tId, int bId, int cx, int cy)
+            {
+                if (lId == -2 && tId != -2 && FindNeighborPosition(tId, ref lId)) return true;
+                if (lId == -2 && bId != -2 && FindNeighborPosition(bId, ref lId)) return true;
+                return false;
+
+                bool FindNeighborPosition(int tId, ref int lId)
+                {
+                    var neighborNode = grid[neighbor];
+                    var topNode = grid[tId];
+                    var lt = neighborNode.FirstOrDefault(x => x != id && topNode.Contains(x), -1);
+                    if (lt != -1)
+                    {
+                        positions[neighbor] = (cx, cy);
+                        lId = neighbor;
+                        queue.Enqueue(neighbor);
+                        return true;
+                    }
+
+                    return false;
+                }
+            }
+
+            (int x, int y) FindPosition((int x, int y) pos)
+            {
+                var (r1, r2, r3) = (positions[1], positions[2], positions[3]);
+
+                for (var swap = 0; swap < 2; swap++)
+                for (var signX = -1; signX <= 1; signX += 2)
+                for (var signY = -1; signY <= 1; signY += 2)
+                    if (Transform(r2, swap, signX, signY) == p2 
+                        && Transform(r3, swap, signX, signY) == p3)
+                        return Transform(pos, swap, signX, signY);
+
+                throw new UnreachableException();
+
+                (int x, int y) Transform((int x, int y) point, int swap, int signX, int signY)
+                {
+                    var dx = point.x - r1.x;
+                    var dy = point.y - r1.y;
+                    if (swap == 0) (dx, dy) = (dy, dx);
+                    return (p1.x + signX * dx, p1.y + signY * dy);
+                }
+            }
         }
 
         static int FindTheCenterId(Dictionary<int, HashSet<int>> grid)
