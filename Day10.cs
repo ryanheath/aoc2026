@@ -135,16 +135,35 @@
 
             long FindShortestPath(List<(int y, int x)> robots, char[][] grid)
             {
+                var bitsPerIndex = BitOperations.Log2((uint)(grid.Length * grid[0].Length - 1)) + 1;
+                var stateBits = (long)bitsPerIndex * robots.Count;
+                if (stateBits > 128)
+                    throw new NotSupportedException($"Robot state requires {stateBits} bits; at most 128 are supported.");
+
+                return stateBits <= 64
+                    ? Search<ulong>(robots, grid)
+                    : Search<UInt128>(robots, grid);
+            }
+
+            long Search<T>(List<(int y, int x)> robots, char[][] grid)
+                where T : IBinaryInteger<T>
+            {
                 var nr = robots.Count;
                 var stride = grid[0].Length;
                 var gz = grid.Length * stride;
                 var bitsPerIndex = BitOperations.Log2((uint)(gz - 1)) + 1;
-                var indexMask = (BigInteger.One << bitsPerIndex) - 1;
+                var indexMask = (T.One << bitsPerIndex) - T.One;
                 var distanceToTarget = Enumerable.Repeat(int.MaxValue, gz).ToArray();
+                var moves = new int[gz * 4];
                 Queue<int> targetQueue = new();
 
                 for (var index = 0; index < gz; index++)
                 {
+                    if (grid[index / stride][index % stride] == '#') continue;
+                    SetMove(index, 0, index - 1);
+                    SetMove(index, 1, index + stride);
+                    SetMove(index, 2, index - stride);
+                    SetMove(index, 3, index + 1);
                     if (grid[index / stride][index % stride] != 'S') continue;
                     distanceToTarget[index] = 0;
                     targetQueue.Enqueue(index);
@@ -159,11 +178,13 @@
                     VisitTarget(index - 1, nextDistance);
                 }
 
-                PriorityQueue<(BigInteger indices, long dist), (long estimate, long tieBreaker)> queue = new();
-                Dictionary<BigInteger, long> bestDistances = [];
+                PriorityQueue<(T indices, long dist), (long estimate, long tieBreaker)> queue = new();
+                Dictionary<T, long> bestDistances = [];
+                var positions = new int[nr];
+                var newPositions = new int[nr];
 
                 var initialPositions = robots.Select(Index).ToArray();
-                var initialIndices = AggregateIndex(initialPositions);
+                var initialIndices = EncodeState(initialPositions);
                 var initialEstimate = Estimate(initialPositions);
                 queue.Enqueue((initialIndices, 0), (initialEstimate, 0));
                 bestDistances.Add(initialIndices, 0);
@@ -173,56 +194,56 @@
                     var (current, dist) = items;
                     if (bestDistances[current] != dist) continue;
 
-                    var positions = DeAggregate(current);
+                    DecodeState(current, positions);
 
-                    if (positions.All(pos => grid[pos / stride][pos % stride] == 'S'))
+                    if (Estimate(positions) == 0)
                         return dist;
 
-                    Enqueue(positions, -1, 0, dist);
-                    Enqueue(positions, 0, 1, dist);
-                    Enqueue(positions, 0, -1, dist);
-                    Enqueue(positions, 1, 0, dist);
+                    for (var direction = 0; direction < 4; direction++)
+                        Enqueue(positions, direction, dist);
                 }
 
                 throw new UnreachableException();
 
-                BigInteger AggregateIndex(int[] indices)
+                T EncodeState(int[] indices)
                 {
                     Array.Sort(indices);
-                    var result = BigInteger.Zero;
+                    var result = T.Zero;
                     foreach (var index in indices)
                     {
-                        result = (result << bitsPerIndex) | index;
+                        result = (result << bitsPerIndex) | T.CreateChecked(index);
                     }
 
                     return result;
                 }
-                int[] DeAggregate(BigInteger indices)
+                void DecodeState(T indices, int[] positions)
                 {
-                    var positions = new int[nr];
                     for (var i = nr - 1; i >= 0; i--)
                     {
-                        positions[i] = (int)(indices & indexMask);
+                        positions[i] = int.CreateChecked(indices & indexMask);
                         indices >>= bitsPerIndex;
                     }
-
-                    return positions;
                 }
                 int Index((int y, int x) pos) => pos.y * stride + pos.x;
 
                 long Estimate(int[] positions)
                 {
                     long maxDistance = 0;
-                    long totalDistance = 0;
                     foreach (var pos in positions)
                     {
                         var distance = distanceToTarget[pos];
                         if (distance == int.MaxValue) return long.MaxValue;
                         maxDistance = Math.Max(maxDistance, distance);
-                        totalDistance += distance;
                     }
 
-                    return Math.Max(maxDistance, (totalDistance + nr - 1) / nr);
+                    return maxDistance;
+                }
+
+                void SetMove(int index, int direction, int next)
+                {
+                    moves[index * 4 + direction] = grid[next / stride][next % stride] == '#'
+                        ? index
+                        : next;
                 }
 
                 void VisitTarget(int index, int distance)
@@ -235,20 +256,14 @@
                     }
                 }
 
-                void Enqueue(int[] positions, int dx, int dy, long dist)
+                void Enqueue(int[] positions, int direction, long dist)
                 {
-                    var newPositions = new int[nr];
                     for (var i = 0; i < nr; i++)
                     {
-                        var pos = positions[i];
-                        var y = pos / stride + dy;
-                        var x = pos % stride + dx;
-                        newPositions[i] = grid[y][x] == '#'
-                            ? pos
-                            : y * stride + x;
+                        newPositions[i] = moves[positions[i] * 4 + direction];
                     }
 
-                    var newIndices = AggregateIndex(newPositions);
+                    var newIndices = EncodeState(newPositions);
                     var newDistance = dist + 1;
                     if (bestDistances.TryGetValue(newIndices, out var previousDistance) &&
                         previousDistance <= newDistance)
