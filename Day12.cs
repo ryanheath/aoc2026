@@ -83,12 +83,15 @@
             var distances = rooms.ToDictionary(
                 pair => pair.Key,
                 pair => SummarizeMundane(pair.Value.mundane));
+            var maxSize = rooms.Values.Max(room => room.recursive.Length);
+            var stateDistances = new long[maxSize * maxSize * 4];
+            PriorityQueue<int, long> queue = new();
 
             for (var expansion = 0; expansion < 9; expansion++)
             {
                 distances = rooms.ToDictionary(
                     pair => pair.Key,
-                    pair => Compose(pair.Value.recursive, distances));
+                    pair => Compose(pair.Value.recursive, distances, stateDistances, queue));
             }
 
             return distances['T'][2, 3];
@@ -152,7 +155,11 @@
             return result;
         }
 
-        long[,] Compose(string[] layout, Dictionary<char, long[,]> roomDistances)
+        long[,] Compose(
+            string[] layout,
+            Dictionary<char, long[,]> roomDistances,
+            long[] stateDistances,
+            PriorityQueue<int, long> queue)
         {
             var size = layout.Length;
             var result = new long[4, 4];
@@ -160,14 +167,14 @@
             for (var endSide = 0; endSide < 4; endSide++)
                 result[startSide, endSide] = long.MaxValue;
 
-            var dy = new[] { -1, 1, 0, 0 };
-            var dx = new[] { 0, 0, -1, 1 };
-            var opposite = new[] { 1, 0, 3, 2 };
+            ReadOnlySpan<int> dy = [-1, 1, 0, 0];
+            ReadOnlySpan<int> dx = [0, 0, -1, 1];
+            ReadOnlySpan<int> opposite = [1, 0, 3, 2];
 
             for (var startSide = 0; startSide < 4; startSide++)
             {
-                var stateDistances = new Dictionary<int, long>();
-                PriorityQueue<int, long> queue = new();
+                Array.Fill(stateDistances, long.MaxValue, 0, size * size * 4);
+                queue.Clear();
 
                 for (var offset = 0; offset < size; offset++)
                 {
@@ -204,8 +211,7 @@
 
                         var nextState = (nextY * size + nextX) * 4 + opposite[exitSide];
                         nextDistance++;
-                        if (stateDistances.TryGetValue(nextState, out var previousDistance) &&
-                            previousDistance <= nextDistance)
+                        if (stateDistances[nextState] <= nextDistance)
                             continue;
                         stateDistances[nextState] = nextDistance;
                         queue.Enqueue(nextState, nextDistance);
@@ -218,32 +224,32 @@
 
         long Part2(string[] lines) => 0;
 
-        Dictionary<char, (string[] recursive, string[] mundane)> ParseRooms(string[] lines)
+        static Dictionary<char, (string[] recursive, string[] mundane)> ParseRooms(string[] groups)
         {
             var rooms = new Dictionary<char, (string[] recursive, string[] mundane)>();
             char? roomName = null;
             var recursive = new List<string>();
             var mundane = new List<string>();
 
-            foreach (var rawLine in lines)
+            foreach (var lines in groups.GroupLines())
             {
-                var line = rawLine.Trim();
-                if (line.Length == 0) continue;
-
-                if (line.StartsWith("Room \"", StringComparison.Ordinal))
+                foreach (var line in lines)
                 {
-                    SaveRoom();
-                    roomName = line[6];
-                    recursive = [];
-                    mundane = [];
-                }
-                else if (line.All(character => character is '#' or '.'))
-                {
-                    mundane.Add(line);
-                }
-                else
-                {
-                    recursive.Add(line);
+                    if (line.StartsWith("Room \"", StringComparison.Ordinal))
+                    {
+                        SaveRoom();
+                        roomName = line[6];
+                        recursive = [];
+                        mundane = [];
+                    }
+                    else if (line.All(character => character is '#' or '.'))
+                    {
+                        mundane.Add(line);
+                    }
+                    else
+                    {
+                        recursive.Add(line);
+                    }
                 }
             }
 
